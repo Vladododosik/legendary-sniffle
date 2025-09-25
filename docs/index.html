@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Карта повербанков — Краков</title>
+  <link rel="stylesheet" href="./vendor/leaflet.css" />
+  <link rel="stylesheet" href="./vendor/leaflet.draw.css" />
+  <style>
+    :root {
+      color-scheme: light;
+      --accent: #2563eb;
+      --accent-strong: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.08);
+      --bg: #eef2ff;
+      --panel-bg: #ffffff;
+      --border: #e5e7eb;
+      --text: #111827;
+      --text-muted: #6b7280;
+      --radius: 14px;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #app {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .sidebar {
+      width: 360px;
+      max-width: 100vw;
+      padding: 22px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      border-right: 1px solid var(--border);
+      background: var(--panel-bg);
+      overflow-y: auto;
+    }
+
+    .sidebar header h1 {
+      font-size: 22px;
+      margin: 0 0 6px;
+    }
+
+    .sidebar header p {
+      margin: 0;
+      line-height: 1.5;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .map-container {
+      flex: 1;
+      display: flex;
+      min-width: 0;
+      position: relative;
+      background: #dbeafe;
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+      min-height: 100%;
+      z-index: 0;
+    }
+
+    .control-group {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 12px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    .control-group h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      letter-spacing: 0.15px;
+    }
+
+    .button-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1;
+    }
+
+    @media (max-width: 960px) {
+      body {
+        background: white;
+      }
+
+      #app {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        max-width: 100%;
+        padding: 18px 18px 22px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+        position: relative;
+        z-index: 10;
+      }
+
+      .sidebar header h1 {
+        font-size: 20px;
+      }
+
+      .sidebar header p {
+        font-size: 13px;
+      }
+
+      .map-container {
+        min-height: 60vh;
+      }
+
+      .control-group {
+        padding: 14px 16px;
+      }
+
+      .button-row {
+        gap: 6px;
+      }
+
+      button {
+        flex: 1 1 auto;
+        justify-content: center;
+        padding: 12px;
+        font-size: 14px;
+      }
+
+      .lists {
+        display: grid;
+        gap: 18px;
+      }
+
+      .list-item {
+        padding: 14px 16px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      body {
+        font-size: 15px;
+      }
+
+      .map-container {
+        min-height: 65vh;
+      }
+
+      .control-group h2 {
+        font-size: 14px;
+      }
+
+      .button-row {
+        flex-direction: column;
+      }
+
+      button.secondary {
+        font-size: 13px;
+        padding: 11px;
+      }
+
+      .form-grid {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 12px;
+      }
+
+      .zone-style-preview .preview-sample {
+        height: 100px;
+      }
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .mode-button {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      flex: 1 1 0;
+      justify-content: center;
+    }
+
+    .mode-button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 12px 22px rgba(37, 99, 235, 0.2);
+    }
+
+    button.ghost {
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--accent-strong);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+      transform: none;
+      box-shadow: none;
+    }
+
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 22px rgba(37, 99, 235, 0.2);
+    }
+
+    .mode-indicator {
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .mode-indicator .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.6);
+        opacity: 0.4;
+      }
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .control-group label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    input,
+    textarea,
+    select {
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      padding: 9px 11px;
+      font-size: 13px;
+      font-family: inherit;
+      background: white;
+      color: var(--text);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .list-empty {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 18px 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      background: white;
+    }
+
+    .list-item {
+      border-radius: 12px;
+      background: white;
+      border: 1px solid rgba(37, 99, 235, 0.08);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .list-item:hover {
+      border-color: var(--accent);
+      box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+    }
+
+    .item-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .item-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--accent-strong);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.25px;
+      text-transform: uppercase;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .item-actions button {
+      flex: 1;
+      justify-content: center;
+      padding: 8px 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .toggle-row input {
+      width: 16px;
+      height: 16px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0 6px;
+    }
+
+    .notice {
+      background: var(--accent-soft);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .notice strong {
+      color: var(--accent-strong);
+    }
+
+    .status-banner {
+      position: absolute;
+      left: 18px;
+      bottom: 22px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.92);
+      color: white;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      box-shadow: 0 16px 32px rgba(15, 23, 42, 0.35);
+    }
+
+    .label-marker span {
+      background: rgba(15, 23, 42, 0.88);
+      color: white;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      box-shadow: 0 10px 20px rgba(15, 23, 42, 0.2);
+      white-space: nowrap;
+    }
+
+    .color-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .color-preview span {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(31, 41, 55, 0.1);
+    }
+
+    .leaflet-tooltip.zone-label {
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 10px;
+    }
+
+    .style-dialog {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+    }
+
+    .style-dialog.hidden {
+      display: none;
+    }
+
+    .style-dialog__backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .style-dialog__panel {
+      position: relative;
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      width: min(360px, calc(100vw - 32px));
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .style-dialog__panel h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .style-dialog__palette {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+      gap: 10px;
+    }
+
+    .style-dialog__swatch {
+      border: none;
+      border-radius: 12px;
+      height: 42px;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .style-dialog__swatch.selected {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.18), inset 0 0 0 3px #111827;
+    }
+
+    .style-dialog__controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .style-dialog__slider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .style-dialog__slider-label {
+      color: var(--text-muted);
+      min-width: 96px;
+    }
+
+    .style-dialog__slider input[type='range'] {
+      flex: 1;
+    }
+
+    .style-dialog__actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .style-dialog__actions button {
+      min-width: 96px;
+    }
+
+    @media (max-width: 1080px) {
+      .sidebar {
+        width: 320px;
+        padding: 18px;
+      }
+
+      button {
+        font-size: 12px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      #app {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        max-height: 60vh;
+      }
+
+      .map-container {
+        height: 40vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <header>
+        <h1>Станции зарядки в Кракове</h1>
+        <p>Добавляйте станции, зоны покрытия и подписи, делите город на сегменты и управляйте данными прямо на карте.</p>
+      </header>
+
+      <div class="control-group">
+        <h2>Режим работы</h2>
+        <div id="modeIndicator" class="mode-indicator hidden">
+          <span class="dot"></span>
+          <span id="modeText"></span>
+        </div>
+        <div class="button-row">
+          <button id="startPowerbank" class="mode-button" type="button">➕ Станция</button>
+          <button id="startLabel" class="mode-button" type="button">🗂 Подпись</button>
+          <button id="startZone" class="mode-button" type="button">🧩 Зона</button>
+        </div>
+        <button id="resetMode" class="secondary" type="button">✕ Выключить режим</button>
+        <p class="notice">Горячие клавиши: <strong>1</strong> — станция, <strong>2</strong> — подпись, <strong>3</strong> — зона, <strong>4</strong> — выключить, <strong>Esc</strong> — выход из режима.</p>
+      </div>
+
+      <div id="powerbankForm" class="control-group hidden mode-form">
+        <h2>Новая станция</h2>
+        <p class="notice"><strong>Кликните по карте</strong>, чтобы поставить станцию. Можно заранее задать данные.</p>
+        <label>
+          Название
+          <input type="text" id="powerbankName" placeholder="Например, Galeria Krakowska" />
+        </label>
+        <label>
+          Категория
+          <input type="text" id="powerbankCategory" placeholder="Например, Торговый центр" />
+        </label>
+        <label>
+          Комментарий
+          <textarea id="powerbankNotes" placeholder="Этаж, ориентир, график"></textarea>
+        </label>
+        <label>
+          Радиус покрытия (м)
+          <input type="number" id="powerbankRadius" value="150" min="10" step="10" />
+        </label>
+      </div>
+
+      <div id="labelForm" class="control-group hidden mode-form">
+        <h2>Подпись на карте</h2>
+        <p class="notice"><strong>Кликните по карте</strong>, чтобы разместить подпись.</p>
+        <label>
+          Текст подписи
+          <textarea id="labelText" placeholder="Например, Вход со стороны парка"></textarea>
+        </label>
+        <label>
+          Цвет подписи
+          <div class="button-row">
+            <input type="color" id="labelColor" value="#111827" />
+            <span class="color-preview">Текущий цвет <span id="labelColorPreview" style="background: #111827"></span></span>
+          </div>
+        </label>
+      </div>
+
+      <div id="zoneForm" class="control-group hidden mode-form">
+        <h2>Новая зона</h2>
+        <p class="notice"><strong>Кликайте по карте</strong>, чтобы построить полигон. Двойной клик завершает рисование.</p>
+        <label>
+          Название зоны
+          <input type="text" id="zoneName" placeholder="Например, Старый город" />
+        </label>
+        <label>
+          Цвет заливки
+          <div class="button-row">
+            <input type="color" id="zoneColor" value="#f97316" />
+            <span class="color-preview">Текущий цвет <span id="zoneColorPreview" style="background: #f97316"></span></span>
+          </div>
+        </label>
+        <label>
+          Прозрачность зоны
+          <div class="button-row">
+            <input type="range" id="zoneOpacity" min="0" max="100" value="18" />
+            <span class="color-preview">Текущая прозрачность <span id="zoneOpacityPreview">18%</span></span>
+          </div>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <h2>Станции</h2>
+        <div class="toggle-row">
+          <label for="toggleRadius">Показывать радиусы покрытия</label>
+          <input type="checkbox" id="toggleRadius" checked />
+        </div>
+        <div class="divider"></div>
+        <div id="powerbankList" class="list"></div>
+        <div id="powerbankEmpty" class="list-empty">Станций пока нет — включите режим «Станция» и кликните по карте.</div>
+      </div>
+
+      <div class="control-group">
+        <h2>Зоны</h2>
+        <div class="divider"></div>
+        <div id="zoneList" class="list"></div>
+        <div id="zoneEmpty" class="list-empty">Создайте первую зону — так проще делить город на части.</div>
+      </div>
+
+      <div class="control-group">
+        <h2>Подписи</h2>
+        <div class="divider"></div>
+        <div id="labelList" class="list"></div>
+        <div id="labelEmpty" class="list-empty">Добавьте подписи, чтобы отмечать ориентиры и входы.</div>
+      </div>
+
+      <div class="control-group">
+        <h2>Данные</h2>
+        <div class="button-row">
+          <button id="exportData" class="ghost" type="button">💾 Экспорт</button>
+          <button id="importData" class="secondary" type="button">📥 Импорт</button>
+          <button id="clearData" class="secondary" type="button">🧹 Очистить всё</button>
+        </div>
+        <input id="importFile" type="file" accept="application/json" class="hidden" />
+        <p class="notice">Данные автоматически сохраняются в браузере. Экспортируйте JSON, чтобы поделиться или сделать бэкап.</p>
+      </div>
+    </aside>
+
+    <div class="map-container">
+      <div id="map"></div>
+      <div id="statusBanner" class="status-banner hidden"></div>
+    </div>
+  </div>
+
+  <div id="styleDialog" class="style-dialog hidden">
+    <div class="style-dialog__backdrop" data-dialog-action="cancel"></div>
+    <div class="style-dialog__panel">
+      <h3 id="styleDialogTitle"></h3>
+      <div class="style-dialog__palette" id="styleDialogPalette"></div>
+      <div class="style-dialog__controls" id="styleDialogControls">
+        <div class="style-dialog__slider" id="styleDialogOpacityGroup">
+          <span class="style-dialog__slider-label">Прозрачность</span>
+          <input type="range" id="styleDialogOpacity" min="0" max="100" value="18" />
+          <span id="styleDialogOpacityValue">18%</span>
+        </div>
+      </div>
+      <div class="style-dialog__actions">
+        <button type="button" class="secondary" id="styleDialogCancel">Отмена</button>
+        <button type="button" id="styleDialogApply">Применить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./vendor/leaflet.js"></script>
+  <script src="./vendor/leaflet.draw.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (typeof window.L === 'undefined') {
+        const app = document.getElementById('app');
+        app.innerHTML = '<div style="margin:auto;max-width:520px;padding:32px 24px;text-align:center;background:white;border-radius:16px;box-shadow:0 24px 48px rgba(15,23,42,0.15);">Не удалось загрузить карту. Проверьте интернет-соединение или отключите блокировщики и перезагрузите страницу.</div>';
+        return;
+      }
+
+      const map = L.map('map', {
+        zoomControl: true,
+        preferCanvas: true
+      }).setView([50.0647, 19.945], 13);
+
+      const baseLayers = {
+        'OpenStreetMap': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© OpenStreetMap'
+        }),
+        'Стиль Carto Light': L.tileLayer('https://cartodb-basemaps-{s}.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© Carto, © OpenStreetMap'
+        }),
+        'Стиль Carto Dark': L.tileLayer('https://cartodb-basemaps-{s}.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© Carto, © OpenStreetMap'
+        })
+      };
+
+      baseLayers['OpenStreetMap'].addTo(map);
+
+      const powerbankLayer = L.layerGroup().addTo(map);
+      const circleLayer = L.layerGroup().addTo(map);
+      const labelLayer = L.layerGroup().addTo(map);
+      const zoneLayer = L.featureGroup().addTo(map);
+
+      L.control.scale({ metric: true, imperial: false }).addTo(map);
+
+      L.control.layers(baseLayers, {
+        'Станции': powerbankLayer,
+        'Радиусы': circleLayer,
+        'Подписи': labelLayer,
+        'Зоны': zoneLayer
+      }, { collapsed: true }).addTo(map);
+
+      const statusBanner = document.getElementById('statusBanner');
+      function showStatus(message, timeout = 2400) {
+        statusBanner.textContent = message;
+        statusBanner.classList.remove('hidden');
+        if (timeout) {
+          window.clearTimeout(showStatus._timer);
+          showStatus._timer = window.setTimeout(() => {
+            statusBanner.classList.add('hidden');
+          }, timeout);
+        }
+      }
+
+      const powerbanks = [];
+      const labels = [];
+      const zones = [];
+      let isRestoring = false;
+      const DEFAULT_ZONE_OPACITY = 0.18;
+      const COLOR_PALETTE = [
+        '#1f2937', '#2563eb', '#1d4ed8', '#0ea5e9', '#06b6d4',
+        '#14b8a6', '#0f766e', '#22c55e', '#15803d', '#84cc16',
+        '#facc15', '#f59e0b', '#ea580c', '#f97316', '#ef4444',
+        '#f43f5e', '#db2777', '#d946ef', '#9333ea', '#6366f1'
+      ];
+
+      let featureCounter = 1;
+      let activeMode = null;
+      let zoneDrawer = null;
+
+      const modeIndicator = document.getElementById('modeIndicator');
+      const modeText = document.getElementById('modeText');
+      const modeForms = document.querySelectorAll('.mode-form');
+      const modeButtons = {
+        powerbank: document.getElementById('startPowerbank'),
+        label: document.getElementById('startLabel'),
+        zone: document.getElementById('startZone')
+      };
+
+      const styleDialog = {
+        container: document.getElementById('styleDialog'),
+        title: document.getElementById('styleDialogTitle'),
+        palette: document.getElementById('styleDialogPalette'),
+        controls: document.getElementById('styleDialogControls'),
+        opacityGroup: document.getElementById('styleDialogOpacityGroup'),
+        opacityInput: document.getElementById('styleDialogOpacity'),
+        opacityValue: document.getElementById('styleDialogOpacityValue'),
+        apply: document.getElementById('styleDialogApply'),
+        cancel: document.getElementById('styleDialogCancel')
+      };
+      let styleDialogResolver = null;
+      let paletteBuilt = false;
+      let customPaletteSwatch = null;
+
+      const powerbankList = document.getElementById('powerbankList');
+      const powerbankEmpty = document.getElementById('powerbankEmpty');
+      const zoneList = document.getElementById('zoneList');
+      const zoneEmpty = document.getElementById('zoneEmpty');
+      const labelList = document.getElementById('labelList');
+      const labelEmpty = document.getElementById('labelEmpty');
+
+      const toggleRadius = document.getElementById('toggleRadius');
+
+      const powerbankForm = {
+        container: document.getElementById('powerbankForm'),
+        name: document.getElementById('powerbankName'),
+        notes: document.getElementById('powerbankNotes'),
+        category: document.getElementById('powerbankCategory'),
+        radius: document.getElementById('powerbankRadius')
+      };
+
+      const labelForm = {
+        container: document.getElementById('labelForm'),
+        text: document.getElementById('labelText'),
+        color: document.getElementById('labelColor'),
+        colorPreview: document.getElementById('labelColorPreview')
+      };
+
+      const zoneForm = {
+        container: document.getElementById('zoneForm'),
+        name: document.getElementById('zoneName'),
+        color: document.getElementById('zoneColor'),
+        colorPreview: document.getElementById('zoneColorPreview'),
+        opacity: document.getElementById('zoneOpacity'),
+        opacityPreview: document.getElementById('zoneOpacityPreview')
+      };
+
+      updateZoneOpacityPreview(zoneForm.opacity?.value);
+
+      function resetMode(silent = false) {
+        activeMode = null;
+        modeIndicator.classList.add('hidden');
+        modeText.textContent = '';
+        Object.values(modeButtons).forEach((button) => button && button.classList.remove('active'));
+        zoneDrawer && zoneDrawer.disable();
+        modeForms.forEach((node) => node.classList.add('hidden'));
+        if (!silent) {
+          showStatus('Режим выключен');
+        }
+      }
+
+      function setMode(mode) {
+        if (activeMode === mode) {
+          resetMode();
+          return;
+        }
+        resetMode(true);
+        activeMode = mode;
+        modeIndicator.classList.remove('hidden');
+        const button = modeButtons[mode];
+        if (button) {
+          button.classList.add('active');
+        }
+
+        if (mode === 'powerbank') {
+          modeText.textContent = 'Режим: кликните по карте, чтобы добавить станцию';
+          powerbankForm.container.classList.remove('hidden');
+        } else if (mode === 'label') {
+          modeText.textContent = 'Режим: кликните по карте, чтобы добавить подпись';
+          labelForm.container.classList.remove('hidden');
+        } else if (mode === 'zone') {
+          modeText.textContent = 'Режим: кликайте по карте, чтобы построить зону';
+          zoneForm.container.classList.remove('hidden');
+          startZoneDrawing();
+        }
+      }
+
+      function formatCoordinates(latlng) {
+        return `${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`;
+      }
+
+      function syncEmptyStates() {
+        powerbankEmpty.classList.toggle('hidden', powerbanks.length > 0);
+        zoneEmpty.classList.toggle('hidden', zones.length > 0);
+        labelEmpty.classList.toggle('hidden', labels.length > 0);
+      }
+
+      function persistState() {
+        if (isRestoring) {
+          return;
+        }
+        const snapshot = {
+          powerbanks: powerbanks.map((item) => ({
+            id: item.id,
+            name: item.name,
+            notes: item.notes,
+            category: item.category,
+            radius: item.circle.getRadius(),
+            coordinates: item.marker.getLatLng()
+          })),
+          labels: labels.map((item) => ({
+            id: item.id,
+            text: item.text,
+            color: item.color,
+            coordinates: item.marker.getLatLng()
+          })),
+          zones: zones.map((item) => ({
+            id: item.id,
+            name: item.name,
+            color: item.color,
+            opacity: item.opacity,
+            coordinates: item.layer.getLatLngs()[0]
+          }))
+        };
+        try {
+          localStorage.setItem('krakow-powerbanks', JSON.stringify(snapshot));
+        } catch (error) {
+          console.warn('Не удалось сохранить данные', error);
+        }
+      }
+
+      async function loadState() {
+        try {
+          const raw = localStorage.getItem('krakow-powerbanks');
+          if (raw) {
+            const snapshot = JSON.parse(raw);
+            await restoreFromSnapshot(snapshot);
+            return;
+          }
+
+          const response = await fetch('./powerbanks-krakow.json', { cache: 'no-cache' });
+          if (!response.ok) {
+            throw new Error(`Не удалось получить JSON (${response.status})`);
+          }
+
+          const snapshot = await response.json();
+          await restoreFromSnapshot(snapshot, { persistAfter: true });
+        } catch (error) {
+          console.warn('Не удалось загрузить данные', error);
+        } finally {
+          syncEmptyStates();
+          map.invalidateSize();
+        }
+      }
+
+      async function restoreFromSnapshot(snapshot, options = {}) {
+        if (!snapshot) {
+          return;
+        }
+
+        const { persistAfter = false } = options;
+        isRestoring = true;
+
+        try {
+          if (Array.isArray(snapshot.powerbanks)) {
+            snapshot.powerbanks.forEach((entry) => {
+              addPowerbank(L.latLng(entry.coordinates.lat, entry.coordinates.lng), entry);
+            });
+          }
+
+          if (Array.isArray(snapshot.labels)) {
+            snapshot.labels.forEach((entry) => {
+              addLabel(L.latLng(entry.coordinates.lat, entry.coordinates.lng), entry);
+            });
+          }
+
+          if (Array.isArray(snapshot.zones)) {
+            snapshot.zones.forEach((entry) => {
+              const latlngs = entry.coordinates.map((point) => [point.lat, point.lng]);
+              const layer = L.polygon(latlngs);
+              addZone(layer, entry);
+            });
+          }
+        } finally {
+          isRestoring = false;
+        }
+
+        if (persistAfter) {
+          persistState();
+        }
+      }
+
+      function addPowerbank(latlng, preset) {
+        const id = preset?.id || `PB-${featureCounter++}`;
+        const name = preset?.name || (powerbankForm.name.value || '').trim() || `Станция ${powerbanks.length + 1}`;
+        const notes = preset?.notes || (powerbankForm.notes.value || '').trim();
+        const category = preset?.category || (powerbankForm.category.value || '').trim();
+        const radius = Math.max(10, Math.round(preset?.radius || Number(powerbankForm.radius.value)) || 150);
+
+        const circle = L.circle(latlng, {
+          radius,
+          color: '#2563eb',
+          fillColor: '#3b82f6',
+          fillOpacity: 0.18,
+          weight: 2
+        }).addTo(circleLayer);
+
+        const marker = L.marker(latlng, {
+          draggable: true,
+          title: name
+        })
+          .addTo(powerbankLayer)
+          .bindPopup(renderPowerbankPopup({ name, category, notes, radius, latlng }));
+
+        marker.on('drag', (event) => {
+          circle.setLatLng(event.latlng);
+        });
+
+        marker.on('dragend', (event) => {
+          circle.setLatLng(event.target.getLatLng());
+          updatePowerbankList();
+          persistState();
+        });
+
+        marker.on('click', () => {
+          marker.openPopup();
+        });
+
+        const powerbank = { id, marker, circle, radius, name, notes, category };
+        powerbanks.push(powerbank);
+        updatePowerbankList();
+        syncEmptyStates();
+        persistState();
+        if (!isRestoring) {
+          marker.openPopup();
+          showStatus(`Добавлена станция «${name}»`);
+          clearPowerbankForm();
+        }
+      }
+
+      function renderPowerbankPopup(item) {
+        return `<strong>${item.name}</strong><br>${item.category ? `<em>${item.category}</em><br>` : ''}Радиус: ${Math.round(item.radius)} м${item.notes ? `<br>${escapeHtml(item.notes)}` : ''}<br><span style="color:#6b7280">${formatCoordinates(item.latlng)}</span>`;
+      }
+
+      function updatePowerbankList() {
+        powerbankList.innerHTML = '';
+        powerbanks.forEach((item) => {
+          const li = document.createElement('div');
+          li.className = 'list-item';
+          li.dataset.id = item.id;
+
+          const coords = formatCoordinates(item.marker.getLatLng());
+
+          li.innerHTML = `
+            <div class="item-title">
+              <span>${item.name}</span>
+              ${item.category ? `<span class="tag">${item.category}</span>` : ''}
+            </div>
+            <div class="item-meta">${coords}</div>
+            <div class="item-meta">Радиус: ${Math.round(item.circle.getRadius())} м${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>
+            <div class="item-actions">
+              <button class="secondary" data-action="focus">Показать</button>
+              <button class="secondary" data-action="edit">Редактировать</button>
+              <button data-action="delete">Удалить</button>
+            </div>
+          `;
+
+          powerbankList.appendChild(li);
+        });
+      }
+
+      function clearPowerbankForm() {
+        powerbankForm.name.value = '';
+        powerbankForm.notes.value = '';
+        powerbankForm.category.value = '';
+        powerbankForm.radius.value = 150;
+      }
+
+      function removePowerbank(id) {
+        const index = powerbanks.findIndex((item) => item.id === id);
+        if (index === -1) return;
+
+        const item = powerbanks[index];
+        powerbankLayer.removeLayer(item.marker);
+        circleLayer.removeLayer(item.circle);
+        powerbanks.splice(index, 1);
+        updatePowerbankList();
+        syncEmptyStates();
+        persistState();
+        showStatus('Станция удалена');
+      }
+
+      function editPowerbank(id) {
+        const item = powerbanks.find((pb) => pb.id === id);
+        if (!item) return;
+
+        const newName = window.prompt('Название точки', item.name);
+        if (newName !== null && newName.trim()) {
+          item.name = newName.trim();
+        }
+
+        const newCategory = window.prompt('Категория', item.category || '');
+        if (newCategory !== null) {
+          item.category = newCategory.trim();
+        }
+
+        const newNotes = window.prompt('Комментарий', item.notes || '');
+        if (newNotes !== null) {
+          item.notes = newNotes.trim();
+        }
+
+        const newRadiusRaw = window.prompt('Радиус покрытия (м)', item.circle.getRadius().toFixed(0));
+        if (newRadiusRaw !== null) {
+          const parsedRadius = Math.max(10, Number(newRadiusRaw) || item.circle.getRadius());
+          item.circle.setRadius(parsedRadius);
+          item.radius = parsedRadius;
+        }
+
+        const latlng = item.marker.getLatLng();
+        item.marker.setPopupContent(renderPowerbankPopup({
+          name: item.name,
+          category: item.category,
+          notes: item.notes,
+          radius: item.circle.getRadius(),
+          latlng
+        }));
+
+        updatePowerbankList();
+        persistState();
+      }
+
+      function addLabel(latlng, preset) {
+        const id = preset?.id || `LBL-${featureCounter++}`;
+        const text = preset?.text || (labelForm.text.value || '').trim() || 'Подпись';
+        const baseColor = preset?.color || labelForm.color.value || '#111827';
+        const color = sanitizeHexColor(baseColor);
+        const marker = L.marker(latlng, {
+          icon: L.divIcon({
+            className: 'label-marker',
+            html: `<span style="background:${hexToRgba(color, 0.92)}">${escapeHtml(text)}</span>`,
+            iconSize: null
+          }),
+          interactive: true
+        }).addTo(labelLayer);
+
+        marker.bindTooltip(`<strong>${escapeHtml(text)}</strong><br>${formatCoordinates(latlng)}`);
+
+        const label = { id, marker, text, color };
+        labels.push(label);
+        updateLabelList();
+        syncEmptyStates();
+        persistState();
+        if (!isRestoring) {
+          showStatus(`Подпись «${text}» добавлена`);
+          clearLabelForm();
+        }
+      }
+
+      function clearLabelForm() {
+        labelForm.text.value = '';
+      }
+
+      function updateLabelList() {
+        labelList.innerHTML = '';
+        labels.forEach((label) => {
+          const li = document.createElement('div');
+          li.className = 'list-item';
+          li.dataset.id = label.id;
+
+          li.innerHTML = `
+            <div class="item-title">
+              <span>${label.text}</span>
+              <span class="color-preview"><span style="background: ${label.color}"></span>${label.color}</span>
+            </div>
+            <div class="item-meta">${formatCoordinates(label.marker.getLatLng())}</div>
+            <div class="item-actions">
+              <button class="secondary" data-action="focus">Показать</button>
+              <button class="secondary" data-action="edit">Редактировать</button>
+              <button data-action="delete">Удалить</button>
+            </div>
+          `;
+
+          labelList.appendChild(li);
+        });
+      }
+
+      function removeLabel(id) {
+        const index = labels.findIndex((label) => label.id === id);
+        if (index === -1) return;
+
+        const label = labels[index];
+        labelLayer.removeLayer(label.marker);
+        labels.splice(index, 1);
+        updateLabelList();
+        syncEmptyStates();
+        persistState();
+        showStatus('Подпись удалена');
+      }
+
+      async function editLabel(id) {
+        const label = labels.find((item) => item.id === id);
+        if (!label) return;
+
+        const newTextInput = window.prompt('Текст подписи', label.text);
+        if (newTextInput !== null) {
+          const trimmedText = newTextInput.trim();
+          if (trimmedText) {
+            label.text = trimmedText;
+          }
+        }
+
+        const styleResult = await openStyleDialog({
+          title: 'Цвет подписи',
+          initialColor: label.color,
+          allowOpacity: false
+        });
+
+        if (styleResult) {
+          label.color = styleResult.color || label.color;
+        }
+
+        const latlng = label.marker.getLatLng();
+        label.marker.setIcon(
+          L.divIcon({
+            className: 'label-marker',
+            html: `<span style="background:${hexToRgba(label.color, 0.92)}">${escapeHtml(label.text)}</span>`,
+            iconSize: null
+          })
+        );
+        label.marker.unbindTooltip();
+        label.marker.bindTooltip(`<strong>${escapeHtml(label.text)}</strong><br>${formatCoordinates(latlng)}`);
+
+        updateLabelList();
+        persistState();
+        showStatus('Подпись обновлена');
+      }
+
+      function addZone(layer, preset) {
+        const id = preset?.id || `ZN-${featureCounter++}`;
+        const name = preset?.name || (zoneForm.name.value || '').trim() || `Зона ${zones.length + 1}`;
+        const baseColor = preset?.color || zoneForm.color.value || randomPalette();
+        const color = sanitizeHexColor(baseColor, '#f97316');
+        const opacity = typeof preset?.opacity === 'number' ? preset.opacity : getZoneOpacity();
+
+        layer.setStyle({
+          color,
+          fillColor: color,
+          fillOpacity: opacity,
+          weight: 2
+        });
+
+        layer.addTo(zoneLayer);
+        const zone = { id, layer, name, color, opacity };
+        zones.push(zone);
+
+        layer.bindTooltip(`<strong>${escapeHtml(name)}</strong>`, {
+          permanent: true,
+          direction: 'center',
+          className: 'zone-label'
+        });
+
+        layer.on('click', () => {
+          map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+        });
+
+        updateZoneList();
+        syncEmptyStates();
+        persistState();
+        if (!isRestoring) {
+          showStatus(`Зона «${name}» сохранена`);
+          clearZoneForm();
+        }
+      }
+
+      function updateZoneList() {
+        zoneList.innerHTML = '';
+        zones.forEach((zone) => {
+          const bounds = zone.layer.getBounds();
+          const center = bounds.getCenter();
+
+          const li = document.createElement('div');
+          li.className = 'list-item';
+          li.dataset.id = zone.id;
+
+          li.innerHTML = `
+            <div class="item-title">
+              <span>${zone.name}</span>
+              <span class="color-preview"><span style="background: ${zone.color}"></span>${zone.color} · ${Math.round((zone.opacity ?? DEFAULT_ZONE_OPACITY) * 100)}%</span>
+            </div>
+            <div class="item-meta">${formatCoordinates(center)}</div>
+            <div class="item-actions">
+              <button class="secondary" data-action="focus">Приблизить</button>
+              <button class="secondary" data-action="style">Изменить стиль</button>
+              <button class="secondary" data-action="rename">Переименовать</button>
+              <button data-action="delete">Удалить</button>
+            </div>
+          `;
+
+          zoneList.appendChild(li);
+        });
+      }
+
+      function clearZoneForm() {
+        zoneForm.name.value = '';
+      }
+
+      function removeZone(id) {
+        const index = zones.findIndex((zone) => zone.id === id);
+        if (index === -1) return;
+
+        const zone = zones[index];
+        zoneLayer.removeLayer(zone.layer);
+        zones.splice(index, 1);
+        updateZoneList();
+        syncEmptyStates();
+        persistState();
+        showStatus('Зона удалена');
+      }
+
+      function renameZone(id) {
+        const zone = zones.find((zone) => zone.id === id);
+        if (!zone) return;
+
+        const newName = window.prompt('Название зоны', zone.name);
+        if (!newName) return;
+
+        zone.name = newName.trim();
+        zone.layer.unbindTooltip();
+        zone.layer.bindTooltip(`<strong>${escapeHtml(zone.name)}</strong>`, {
+          permanent: true,
+          direction: 'center',
+          className: 'zone-label'
+        });
+        updateZoneList();
+        persistState();
+      }
+
+      async function editZoneStyle(id) {
+        const zone = zones.find((entry) => entry.id === id);
+        if (!zone) return;
+
+        const dialogResult = await openStyleDialog({
+          title: 'Стиль зоны',
+          initialColor: zone.color,
+          allowOpacity: true,
+          initialOpacity: (zone.opacity ?? DEFAULT_ZONE_OPACITY) * 100
+        });
+
+        if (!dialogResult) {
+          return;
+        }
+
+        zone.color = dialogResult.color || zone.color;
+        zone.opacity = typeof dialogResult.opacity === 'number' ? dialogResult.opacity : (zone.opacity ?? DEFAULT_ZONE_OPACITY);
+
+        zone.layer.setStyle({
+          color: zone.color,
+          fillColor: zone.color,
+          fillOpacity: zone.opacity,
+          weight: 2
+        });
+
+        updateZoneList();
+        persistState();
+        showStatus('Стиль зоны обновлён');
+      }
+
+      function focusOnPowerbank(id) {
+        const item = powerbanks.find((pb) => pb.id === id);
+        if (!item) return;
+        const latlng = item.marker.getLatLng();
+        map.flyTo(latlng, Math.max(map.getZoom(), 17), { duration: 0.8 });
+        setTimeout(() => item.marker.openPopup(), 500);
+      }
+
+      function focusOnLabel(id) {
+        const label = labels.find((lb) => lb.id === id);
+        if (!label) return;
+        const latlng = label.marker.getLatLng();
+        map.flyTo(latlng, Math.max(map.getZoom(), 17), { duration: 0.8 });
+      }
+
+      function focusOnZone(id) {
+        const zone = zones.find((zn) => zn.id === id);
+        if (!zone) return;
+        map.fitBounds(zone.layer.getBounds(), { padding: [40, 40] });
+      }
+
+      function getZoneOpacity() {
+        if (!zoneForm.opacity) return DEFAULT_ZONE_OPACITY;
+        const raw = Number(zoneForm.opacity.value);
+        if (!Number.isFinite(raw)) return DEFAULT_ZONE_OPACITY;
+        return Math.min(1, Math.max(0, raw / 100));
+      }
+
+      function updateZoneOpacityPreview(value) {
+        if (!zoneForm.opacityPreview) return;
+        const raw = Number(value !== undefined ? value : zoneForm.opacity?.value);
+        const percent = Number.isFinite(raw) ? Math.round(raw) : Math.round(DEFAULT_ZONE_OPACITY * 100);
+        zoneForm.opacityPreview.textContent = `${percent}%`;
+      }
+
+      function applyZoneDrawingStyle() {
+        if (!zoneDrawer) return;
+        const color = sanitizeHexColor(zoneForm.color.value || '#f97316', '#f97316');
+        const opacity = getZoneOpacity();
+        const shapeOptions = {
+          color,
+          fillColor: color,
+          fillOpacity: opacity,
+          weight: 2
+        };
+        if (typeof zoneDrawer.setOptions === 'function') {
+          zoneDrawer.setOptions({ shapeOptions });
+        } else if (zoneDrawer.options) {
+          zoneDrawer.options.shapeOptions = shapeOptions;
+        }
+      }
+
+      function ensurePaletteBuilt() {
+        if (paletteBuilt) return;
+        styleDialog.palette.innerHTML = '';
+        customPaletteSwatch = null;
+        COLOR_PALETTE.forEach((color) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'style-dialog__swatch';
+          button.style.background = color;
+          button.dataset.color = color;
+          styleDialog.palette.appendChild(button);
+        });
+        styleDialog.palette.addEventListener('click', (event) => {
+          const swatch = event.target.closest('button[data-color]');
+          if (!swatch || !styleDialogResolver) return;
+          setPaletteSelection(swatch.dataset.color);
+        });
+        paletteBuilt = true;
+      }
+
+      function setPaletteSelection(color) {
+        const fallback = currentDialogState.selectedColor || COLOR_PALETTE[0];
+        const sanitized = sanitizeHexColor(color, fallback);
+        let targetSwatch = styleDialog.palette.querySelector(`[data-color="${sanitized}"]`);
+        if (!targetSwatch) {
+          if (!customPaletteSwatch) {
+            customPaletteSwatch = document.createElement('button');
+            customPaletteSwatch.type = 'button';
+            customPaletteSwatch.className = 'style-dialog__swatch';
+            customPaletteSwatch.dataset.customSwatch = 'true';
+            styleDialog.palette.appendChild(customPaletteSwatch);
+          }
+          customPaletteSwatch.dataset.color = sanitized;
+          customPaletteSwatch.style.background = sanitized;
+          customPaletteSwatch.title = 'Текущий цвет';
+          targetSwatch = customPaletteSwatch;
+        }
+        styleDialog.palette.querySelectorAll('.style-dialog__swatch').forEach((button) => {
+          button.classList.toggle('selected', button === targetSwatch);
+        });
+        currentDialogState.selectedColor = sanitized;
+      }
+
+      function updateOpacityDisplay(value) {
+        const raw = Number(value);
+        const percent = Number.isFinite(raw) ? Math.round(raw) : Math.round(DEFAULT_ZONE_OPACITY * 100);
+        styleDialog.opacityValue.textContent = `${percent}%`;
+      }
+
+      const currentDialogState = {
+        selectedColor: COLOR_PALETTE[0],
+        allowOpacity: false
+      };
+
+      function openStyleDialog({ title, initialColor, allowOpacity = false, initialOpacity = DEFAULT_ZONE_OPACITY * 100 }) {
+        return new Promise((resolve) => {
+          ensurePaletteBuilt();
+          styleDialogResolver = resolve;
+          currentDialogState.allowOpacity = allowOpacity;
+          const sanitizedColor = sanitizeHexColor(initialColor || COLOR_PALETTE[0], COLOR_PALETTE[0]);
+          currentDialogState.selectedColor = sanitizedColor;
+          styleDialog.title.textContent = title;
+          setPaletteSelection(sanitizedColor);
+
+          if (allowOpacity) {
+            styleDialog.opacityGroup.classList.remove('hidden');
+            const clamped = Math.max(0, Math.min(100, Math.round(initialOpacity)));
+            styleDialog.opacityInput.value = clamped;
+            updateOpacityDisplay(clamped);
+          } else {
+            styleDialog.opacityGroup.classList.add('hidden');
+          }
+
+          styleDialog.container.classList.remove('hidden');
+          document.body.style.overflow = 'hidden';
+        });
+      }
+
+      function closeStyleDialog(result) {
+        if (!styleDialogResolver) return;
+        styleDialog.container.classList.add('hidden');
+        document.body.style.overflow = '';
+        const resolve = styleDialogResolver;
+        styleDialogResolver = null;
+        resolve(result);
+      }
+
+      function startZoneDrawing() {
+        zoneDrawer && zoneDrawer.disable();
+        const color = sanitizeHexColor(zoneForm.color.value || '#f97316', '#f97316');
+        const opacity = getZoneOpacity();
+        zoneDrawer = new L.Draw.Polygon(map, {
+          allowIntersection: false,
+          showArea: true,
+          metric: true,
+          repeatMode: false,
+          shapeOptions: {
+            color,
+            fillColor: color,
+            weight: 2,
+            fillOpacity: opacity
+          }
+        });
+        zoneDrawer.enable();
+        applyZoneDrawingStyle();
+      }
+
+      function escapeHtml(unsafe) {
+        return unsafe
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function sanitizeHexColor(value, fallback = '#111827') {
+        if (typeof value !== 'string') return fallback;
+        let input = value.trim();
+        if (!input) return fallback;
+        if (!input.startsWith('#')) {
+          input = '#' + input;
+        }
+        let hex = input.slice(1);
+        if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(hex)) {
+          return fallback;
+        }
+        if (hex.length === 3) {
+          hex = hex
+            .split('')
+            .map((char) => char + char)
+            .join('')
+            .toLowerCase();
+        } else {
+          hex = hex.toLowerCase();
+        }
+        return '#' + hex;
+      }
+
+      function hexToRgba(hex, alpha) {
+        const sanitized = sanitizeHexColor(hex).replace('#', '');
+        const bigint = parseInt(sanitized, 16);
+        const r = (bigint >> 16) & 255;
+        const g = (bigint >> 8) & 255;
+        const b = bigint & 255;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function randomPalette() {
+        return COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];
+      }
+
+      function exportData() {
+        const snapshot = {
+          powerbanks: powerbanks.map((item) => ({
+            name: item.name,
+            notes: item.notes,
+            category: item.category,
+            radius: item.circle.getRadius(),
+            coordinates: item.marker.getLatLng()
+          })),
+          labels: labels.map((item) => ({
+            text: item.text,
+            color: item.color,
+            coordinates: item.marker.getLatLng()
+          })),
+          zones: zones.map((item) => ({
+            name: item.name,
+            color: item.color,
+            opacity: item.opacity,
+            coordinates: item.layer.getLatLngs()[0]
+          }))
+        };
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'powerbanks-krakow.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showStatus('Данные экспортированы');
+      }
+
+      function importData(file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            clearAll(true);
+            const snapshot = JSON.parse(event.target.result);
+            if (snapshot.powerbanks) {
+              snapshot.powerbanks.forEach((entry) => {
+                addPowerbank(L.latLng(entry.coordinates.lat, entry.coordinates.lng), entry);
+              });
+            }
+            if (snapshot.labels) {
+              snapshot.labels.forEach((entry) => {
+                addLabel(L.latLng(entry.coordinates.lat, entry.coordinates.lng), entry);
+              });
+            }
+            if (snapshot.zones) {
+              snapshot.zones.forEach((entry) => {
+                const latlngs = entry.coordinates.map((point) => [point.lat, point.lng]);
+                const layer = L.polygon(latlngs);
+                addZone(layer, entry);
+              });
+            }
+            syncEmptyStates();
+            persistState();
+            showStatus('Данные импортированы');
+          } catch (error) {
+            console.error(error);
+            alert('Не удалось импортировать файл. Проверьте формат JSON.');
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      function clearAll(skipConfirm = false) {
+        if (!skipConfirm && !window.confirm('Очистить все данные?')) {
+          return;
+        }
+        powerbanks.splice(0).forEach((item) => {
+          powerbankLayer.removeLayer(item.marker);
+          circleLayer.removeLayer(item.circle);
+        });
+        labels.splice(0).forEach((label) => {
+          labelLayer.removeLayer(label.marker);
+        });
+        zones.splice(0).forEach((zone) => {
+          zoneLayer.removeLayer(zone.layer);
+        });
+        featureCounter = 1;
+        updatePowerbankList();
+        updateLabelList();
+        updateZoneList();
+        syncEmptyStates();
+        persistState();
+        showStatus('Все данные очищены');
+      }
+
+      modeButtons.powerbank.addEventListener('click', () => setMode('powerbank'));
+      modeButtons.label.addEventListener('click', () => setMode('label'));
+      modeButtons.zone.addEventListener('click', () => setMode('zone'));
+      document.getElementById('resetMode').addEventListener('click', () => resetMode());
+
+      document.getElementById('exportData').addEventListener('click', () => exportData());
+      document.getElementById('importData').addEventListener('click', () => document.getElementById('importFile').click());
+      document.getElementById('clearData').addEventListener('click', () => clearAll());
+      document.getElementById('importFile').addEventListener('change', (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        importData(file);
+        event.target.value = '';
+      });
+
+      styleDialog.apply.addEventListener('click', () => {
+        if (!styleDialogResolver) return;
+        const result = { color: currentDialogState.selectedColor };
+        if (currentDialogState.allowOpacity) {
+          const value = Number(styleDialog.opacityInput.value);
+          result.opacity = Math.min(1, Math.max(0, Number.isFinite(value) ? value / 100 : DEFAULT_ZONE_OPACITY));
+        }
+        closeStyleDialog(result);
+      });
+
+      styleDialog.cancel.addEventListener('click', () => {
+        closeStyleDialog(null);
+      });
+
+      styleDialog.container.addEventListener('click', (event) => {
+        if (event.target.dataset?.dialogAction === 'cancel') {
+          closeStyleDialog(null);
+        }
+      });
+
+      styleDialog.opacityInput.addEventListener('input', (event) => {
+        updateOpacityDisplay(event.target.value);
+      });
+
+      labelForm.color.addEventListener('input', (event) => {
+        const colorValue = sanitizeHexColor(event.target.value || '#111827', '#111827');
+        labelForm.colorPreview.style.background = colorValue;
+      });
+
+      zoneForm.color.addEventListener('input', (event) => {
+        const colorValue = sanitizeHexColor(event.target.value || '#f97316', '#f97316');
+        zoneForm.colorPreview.style.background = colorValue;
+        if (activeMode === 'zone') {
+          applyZoneDrawingStyle();
+        }
+      });
+
+      zoneForm.opacity.addEventListener('input', (event) => {
+        updateZoneOpacityPreview(event.target.value);
+        if (activeMode === 'zone') {
+          applyZoneDrawingStyle();
+        }
+      });
+
+      map.on('click', (event) => {
+        if (activeMode === 'powerbank') {
+          addPowerbank(event.latlng);
+          resetMode();
+        } else if (activeMode === 'label') {
+          addLabel(event.latlng);
+          resetMode();
+        }
+      });
+
+      map.on(L.Draw.Event.CREATED, (event) => {
+        const { layerType, layer } = event;
+        if (layerType === 'polygon') {
+          addZone(layer);
+          resetMode();
+        }
+      });
+
+      toggleRadius.addEventListener('change', (event) => {
+        if (event.target.checked) {
+          map.addLayer(circleLayer);
+        } else {
+          map.removeLayer(circleLayer);
+        }
+      });
+
+      powerbankList.addEventListener('click', (event) => {
+        const actionButton = event.target.closest('button[data-action]');
+        if (!actionButton) return;
+        const id = actionButton.closest('.list-item').dataset.id;
+        const action = actionButton.dataset.action;
+
+        if (action === 'focus') {
+          focusOnPowerbank(id);
+        } else if (action === 'delete') {
+          removePowerbank(id);
+        } else if (action === 'edit') {
+          editPowerbank(id);
+        }
+      });
+
+      zoneList.addEventListener('click', (event) => {
+        const actionButton = event.target.closest('button[data-action]');
+        if (!actionButton) return;
+        const id = actionButton.closest('.list-item').dataset.id;
+        const action = actionButton.dataset.action;
+
+        if (action === 'focus') {
+          focusOnZone(id);
+        } else if (action === 'style') {
+          editZoneStyle(id);
+        } else if (action === 'delete') {
+          removeZone(id);
+        } else if (action === 'rename') {
+          renameZone(id);
+        }
+      });
+
+      labelList.addEventListener('click', (event) => {
+        const actionButton = event.target.closest('button[data-action]');
+        if (!actionButton) return;
+        const id = actionButton.closest('.list-item').dataset.id;
+        const action = actionButton.dataset.action;
+
+        if (action === 'focus') {
+          focusOnLabel(id);
+        } else if (action === 'edit') {
+          editLabel(id);
+        } else if (action === 'delete') {
+          removeLabel(id);
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (styleDialogResolver) {
+          if (event.key === 'Escape') {
+            closeStyleDialog(null);
+          } else if (event.key === 'Enter') {
+            styleDialog.apply.click();
+          }
+          return;
+        }
+        if (event.key === 'Escape') {
+          resetMode();
+        }
+        if (event.key === '1') {
+          setMode('powerbank');
+        }
+        if (event.key === '2') {
+          setMode('label');
+        }
+        if (event.key === '3') {
+          setMode('zone');
+        }
+        if (event.key === '4') {
+          resetMode();
+        }
+      });
+
+      await loadState();
+      syncEmptyStates();
+      map.whenReady(() => {
+        map.invalidateSize();
+      });
+    });
+  </script>
+</body>
+</html>
